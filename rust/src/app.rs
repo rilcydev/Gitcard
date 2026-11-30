@@ -561,10 +561,20 @@ async fn data_route<L2: crate::cache::L2Cache>(
 ) -> Response {
     match data_json(&state, &username).await {
         Ok(body) => json_response(body),
-        Err(RouteFailure::NotFound { username }) => json_response_status(
-            format!("{{\"error\":\"User not found: {username}\"}}"),
-            StatusCode::NOT_FOUND,
-        ),
+        Err(RouteFailure::NotFound { username }) => {
+            // `c.json({ error: \`User not found: ${username}\` })` (data.ts:52) :
+            // JSON.stringify ÉCHAPPE le username (`"` → `\"`, `\` → `\\`) —
+            // l'interpolation brute du port produisait un JSON MALFORMÉ
+            // (clés injectables) sur un login percent-encodé `%22…`.
+            // SÉRIALISATION via l'arbre JsJson (même échappement que V8, sans
+            // re-citation : les helpers `_string` quotent eux-mêmes).
+            let body = crate::js_json::JsJson::Obj(vec![(
+                "error".to_string(),
+                crate::js_json::JsJson::Str(format!("User not found: {username}")),
+            )])
+            .to_json_string();
+            json_response_status(body, StatusCode::NOT_FOUND)
+        }
         Err(RouteFailure::RateLimit) => json_response_status(
             "{\"error\":\"GitHub API rate limit exceeded\"}".to_string(),
             StatusCode::TOO_MANY_REQUESTS,

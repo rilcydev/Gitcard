@@ -162,17 +162,26 @@ pub fn js_number(v: &str) -> f64 {
     parsed
 }
 
+/// `Number('0x…')` — accumulation f64 (valeur mathématique arrondie au plus
+/// proche, comme la spec StringToNumber) : un débordement u64 ne rend plus NaN
+/// divergent (`0xFFFFFFFFFFFFFFFFFF` → 2^72 côté V8), et tout caractère non
+/// chiffre (`+`, espace, `g`…) → NaN, comme V8 (`Number('0x+1')` = NaN, que
+/// `from_str_radix` acceptait à tort).
 fn radix_number(neg: bool, digits: &str, radix: u32) -> f64 {
-    match u64::from_str_radix(digits, radix) {
-        Ok(n) => {
-            let v = n as f64;
-            if neg {
-                -v
-            } else {
-                v
-            }
+    if digits.is_empty() {
+        return f64::NAN; // Number('0x') = NaN
+    }
+    let mut acc = 0.0f64;
+    for c in digits.chars() {
+        match c.to_digit(radix) {
+            Some(d) => acc = acc * f64::from(radix) + f64::from(d),
+            None => return f64::NAN,
         }
-        Err(_) => f64::NAN,
+    }
+    if neg {
+        -acc
+    } else {
+        acc
     }
 }
 
@@ -309,5 +318,57 @@ fn opt_json(v: &Option<String>) -> JsJson {
     match v {
         Some(s) => JsJson::Str(s.clone()),
         None => JsJson::Undefined, // omis par to_json_string (comme JSON.stringify)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn js_number_radix_semantique_v8() {
+        assert_eq!(js_number("0x10"), 16.0);
+        assert_eq!(js_number("0X10"), 16.0);
+        assert_eq!(js_number("-0b101"), -5.0);
+        assert_eq!(js_number("-0x0"), 0.0);
+        assert!(js_number("-0x0").is_sign_negative(), "Number('-0x0') = -0");
+        assert!(js_number("0x").is_nan());
+        assert!(js_number("0xg").is_nan());
+        assert!(js_number("0x+1").is_nan(), "from_str_radix acceptait '+'");
+        assert!(js_number("0x 1").is_nan());
+        // Débordement u64 : la spec arrondit la valeur mathématique (2^72),
+        // l'ancien `from_str_radix` rendait NaN → cache_seconds divergent.
+        assert_eq!(
+            js_number("0xFFFFFFFFFFFFFFFFFF"),
+            4_722_366_482_869_645_213_696.0
+        );
+        assert_eq!(js_number("0x20000000000000"), 9_007_199_254_740_992.0);
+    }
+
+    #[test]
+    fn not_found_json_echappe_le_username_comme_c_json() {
+        // data_route NotFound : `c.json({ error: \`User not found: ${u}\` })` —
+        // JSON.stringify échappe `"` et `\` ; l'octet doit rester identique
+        // pour un login normal (goldens ratelimit `ghost-user`).
+        let esc = |u: &str| {
+            // SÉRIALISATION via l'arbre JsJson (identique à data_route) :
+            // échappement V8 sans re-citation du username.
+            crate::js_json::JsJson::Obj(vec![(
+                "error".to_string(),
+                crate::js_json::JsJson::Str(format!("User not found: {u}")),
+            )])
+            .to_json_string()
+        };
+        assert_eq!(
+            esc("ghost-user"),
+            "{\"error\":\"User not found: ghost-user\"}"
+        );
+        assert_eq!(
+            esc("a\"b\\c"),
+            "{\"error\":\"User not found: a\\\"b\\\\c\"}"
+        );
+        let parsed: serde_json::Value =
+            serde_json::from_str(&esc("x\",\"y\":1")).expect("JSON valide");
+        assert_eq!(parsed["error"], "User not found: x\",\"y\":1");
     }
 }
