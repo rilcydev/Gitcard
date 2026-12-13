@@ -122,10 +122,39 @@ fn decode_hono(s: &str) -> String {
     }
 }
 
+/// StrWhiteSpace ECMAScript — le trim de `Number(string)` : TAB, LF, VT, FF,
+/// CR, espace, `\u{a0}`, `\u{1680}`, `\u{2000}..=\u{200a}`, `\u{2028}`,
+/// `\u{2029}`, `\u{202f}`, `\u{205f}`, `\u{3000}` et le BOM `\u{feff}`.
+/// Ce n'est PAS `char::is_whitespace` de Rust : le BOM manque (V8 l'ignore),
+/// et NEL `\u{85}` y figure (V8 refuse `Number("\u{85}5")`).
+fn trim_js_whitespace(s: &str) -> &str {
+    let is_ws = |c: char| {
+        matches!(
+            c,
+            '\u{09}'
+                | '\u{0a}'
+                | '\u{0b}'
+                | '\u{0c}'
+                | '\u{0d}'
+                | '\u{20}'
+                | '\u{a0}'
+                | '\u{1680}'
+                | '\u{2028}'
+                | '\u{2029}'
+                | '\u{202f}'
+                | '\u{205f}'
+                | '\u{3000}'
+                | '\u{feff}'
+        ) || ('\u{2000}'..='\u{200a}').contains(&c)
+    };
+    s.trim_matches(is_ws)
+}
+
 /// `Number(v)` JS pour `z.coerce.number()` : trim, `""` → 0, `Infinity`
-/// signé, radix `0x/0o/0b`, sinon parsing décimal ; tout le reste → NaN.
+/// signé, radix `0x/0o/0b` (SANS signe, comme la grammaire ECMAScript),
+/// sinon parsing décimal ; tout le reste → NaN.
 pub fn js_number(v: &str) -> f64 {
-    let t = v.trim_matches(|c: char| c.is_whitespace());
+    let t = trim_js_whitespace(v);
     if t.is_empty() {
         return 0.0;
     }
@@ -134,6 +163,10 @@ pub fn js_number(v: &str) -> f64 {
         Some(b'+') => (false, &t[1..]),
         _ => (false, t),
     };
+    // Un signe a-t-il été consommé ? La grammaire ECMAScript refuse TOUT signe
+    // devant un littéral non décimal (`Number("+0x10")` et `Number("-0x10")`
+    // sont NaN) — c'est ce drapeau, et pas `neg`, qui les rejette.
+    let signed = rest.len() != t.len();
     if rest == "Infinity" {
         return if neg {
             f64::NEG_INFINITY
@@ -141,12 +174,25 @@ pub fn js_number(v: &str) -> f64 {
             f64::INFINITY
         };
     }
+    // Radix : `StrNumericLiteral` = StrDecimalLiteral OU NonDecimalIntegerLiteral,
+    // et ce dernier n'admet AUCUN signe. `Number("-0x10")` est donc NaN (oracle
+    // Node 22) — un signe suivi d'un préfixe retombe dans le décimal, qui
+    // échoue → NaN.
     let mag = if let Some(hex) = rest.strip_prefix("0x").or(rest.strip_prefix("0X")) {
-        return radix_number(neg, hex, 16);
+        if signed {
+            return f64::NAN;
+        }
+        return radix_number(hex, 16);
     } else if let Some(oct) = rest.strip_prefix("0o").or(rest.strip_prefix("0O")) {
-        return radix_number(neg, oct, 8);
+        if signed {
+            return f64::NAN;
+        }
+        return radix_number(oct, 8);
     } else if let Some(bin) = rest.strip_prefix("0b").or(rest.strip_prefix("0B")) {
-        return radix_number(neg, bin, 2);
+        if signed {
+            return f64::NAN;
+        }
+        return radix_number(bin, 2);
     } else {
         rest
     };
@@ -156,18 +202,23 @@ pub fn js_number(v: &str) -> f64 {
         return f64::NAN;
     }
     let parsed: f64 = mag.parse().unwrap_or(f64::NAN);
-    if parsed == 0.0 && neg && !parsed.is_sign_negative() {
-        return -0.0;
+    // Le signe s'applique au décimal parsé — `-0.0` en découle (−0.0), comme
+    // `Number("-0")`. Sans cette négation, `"?cache_seconds=-0.5"` valait 0.5
+    // et `PORT=-3000` passait la borne zod comme `3000` (bug revue 1213).
+    if neg {
+        -parsed
+    } else {
+        parsed
     }
-    parsed
 }
 
 /// `Number('0x…')` — accumulation f64 (valeur mathématique arrondie au plus
 /// proche, comme la spec StringToNumber) : un débordement u64 ne rend plus NaN
 /// divergent (`0xFFFFFFFFFFFFFFFFFF` → 2^72 côté V8), et tout caractère non
 /// chiffre (`+`, espace, `g`…) → NaN, comme V8 (`Number('0x+1')` = NaN, que
-/// `from_str_radix` acceptait à tort).
-fn radix_number(neg: bool, digits: &str, radix: u32) -> f64 {
+/// `from_str_radix` acceptait à tort). Pas de signe : la grammaire ECMAScript
+/// l'interdit devant un littéral non décimal (voir `js_number`).
+fn radix_number(digits: &str, radix: u32) -> f64 {
     if digits.is_empty() {
         return f64::NAN; // Number('0x') = NaN
     }
@@ -178,11 +229,7 @@ fn radix_number(neg: bool, digits: &str, radix: u32) -> f64 {
             None => return f64::NAN,
         }
     }
-    if neg {
-        -acc
-    } else {
-        acc
-    }
+    acc
 }
 
 /// enum `['true','false','1','0','']` → booléen (`v === 'true' || v === '1'`).
@@ -329,9 +376,11 @@ mod tests {
     fn js_number_radix_semantique_v8() {
         assert_eq!(js_number("0x10"), 16.0);
         assert_eq!(js_number("0X10"), 16.0);
-        assert_eq!(js_number("-0b101"), -5.0);
-        assert_eq!(js_number("-0x0"), 0.0);
-        assert!(js_number("-0x0").is_sign_negative(), "Number('-0x0') = -0");
+        // Le signe devant un littéral non décimal est refusé par la grammaire
+        // ECMAScript : `Number("-0b101")` et `Number("-0x0")` sont NaN
+        // (oracle Node 22) — cf. `js_number_refuse_le_signe_devant_un_radix`.
+        assert!(js_number("-0b101").is_nan());
+        assert!(js_number("-0x0").is_nan());
         assert!(js_number("0x").is_nan());
         assert!(js_number("0xg").is_nan());
         assert!(js_number("0x+1").is_nan(), "from_str_radix acceptait '+'");
@@ -343,6 +392,54 @@ mod tests {
             4_722_366_482_869_645_213_696.0
         );
         assert_eq!(js_number("0x20000000000000"), 9_007_199_254_740_992.0);
+    }
+
+    #[test]
+    fn js_number_refuse_le_signe_devant_un_radix_comme_v8() {
+        // La grammaire ECMAScript (StrNumericLiteral) n'admet AUCUN signe
+        // devant un littéral 0x/0o/0b : `Number("-0x10")` est NaN. Oracles
+        // Node 22 (node:22-slim, `--network none`) :
+        //   Number("-0x10") = NaN, Number("+0x10") = NaN,
+        //   Number("-0b101") = NaN, Number("-0o17") = NaN, Number("-0x0") = NaN.
+        for s in ["-0x10", "+0x10", "-0b101", "-0o17", "-0x0"] {
+            assert!(js_number(s).is_nan(), "Number({s:?}) doit être NaN");
+        }
+        // Radix non signé : inchangé.
+        assert_eq!(js_number("0x10"), 16.0);
+        assert_eq!(js_number("0b101"), 5.0);
+    }
+
+    #[test]
+    fn js_number_trim_les_blancs_de_la_spec_pas_ceux_de_rust() {
+        // `Number(string)` trime le StrWhiteSpace ECMAScript : le BOM U+FEFF
+        // en fait partie, NEL U+0085 NON (alors que `char::is_whitespace` de
+        // Rust l'accepte) — oracles Node 22.
+        assert_eq!(js_number("\u{feff}3600"), 3600.0);
+        assert!(
+            js_number("\u{85}3600").is_nan(),
+            "NEL n'est pas un blanc JS"
+        );
+        assert_eq!(js_number("\u{a0} 42 "), 42.0);
+        assert_eq!(js_number("\u{202f}7"), 7.0);
+        assert_eq!(js_number("\u{3000}8"), 8.0);
+        assert_eq!(js_number(" -0.5 "), -0.5);
+        assert!(js_number("-0").is_sign_negative(), "Number('-0') = -0");
+    }
+
+    #[test]
+    fn js_number_applique_le_signe_au_decimal() {
+        // `Number("-0.5")` = -0.5. Le signe était PERDU (parse de la valeur
+        // absolue, jamais re-nié) : `PORT=-3000` passait la borne min de zod
+        // comme 3000, `CACHE_TTL=-100` comme 100, `SENTRY_TRACES_SAMPLE_RATE=-0.5`
+        // comme 0.5 (bug revue 1213).
+        assert_eq!(js_number("-0.5"), -0.5);
+        assert_eq!(js_number("-3000"), -3000.0);
+        assert_eq!(js_number("-1e3"), -1000.0);
+        assert_eq!(js_number("+.5"), 0.5);
+        assert_eq!(js_number("-80"), -80.0);
+        // Conséquence carte : un `cache_seconds` négatif retombe au plancher.
+        let parsed = parse_card_options(Some("cache_seconds=-0.5")).expect("options");
+        assert_eq!(parsed.cache_seconds, 1800.0);
     }
 
     #[test]
