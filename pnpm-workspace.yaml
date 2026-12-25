@@ -10,3 +10,7 @@ overrides:
   tinypool@2.1.0: 2.2.0
   brace-expansion@2: 2.1.8
   brace-expansion@5: 5.1.6
+  esbuild: 0.28.2
+  # The dev server still requests vulnerable 1.x/9.x versions.
+  '@hono/vite-dev-server>@hono/node-server': 2.2.0
+  '@hono/vite-dev-server>minimatch': 11.0.23
