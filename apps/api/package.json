@@ -13,20 +13,20 @@
   },
   "dependencies": {
     "@gitcard/svg-renderer": "workspace:*",
-    "@hono/node-server": "^2.1.6",
+    "@hono/node-server": "^2.2.0",
     "@keyv/redis": "^5.1.6",
-    "@sentry/node": "^10.47.0",
+    "@sentry/node": "^11.29.0",
     "@t3-oss/env-core": "^0.13.11",
-    "cacheable": "^2.3.4",
-    "hono": "^4.13.26",
-    "hono-rate-limiter": "^0.5.3",
-    "zod": "^4.6.6"
+    "cacheable": "^2.6.0",
+    "hono": "^5.0.5",
+    "hono-rate-limiter": "^0.5.5",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@hono/vite-build": "^1.11.1",
-    "@hono/vite-dev-server": "^0.25.1",
-    "@types/node": "^25.5.2",
-    "vite": "^8.1.7",
-    "vitest": "^4.1.11"
+    "@hono/vite-build": "^1.13.0",
+    "@hono/vite-dev-server": "^0.26.1",
+    "@types/node": "^26.6.12",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
   }
 }

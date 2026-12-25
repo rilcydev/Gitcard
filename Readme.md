@@ -222,14 +222,14 @@ That's it. Open `http://localhost:3000/stats/rilcydev` and you should see an SVG
 
 ### Environment Variables
 
-| Variable            | Required         | Default              | Description                                                   |
-| ------------------- | ---------------- | -------------------- | ------------------------------------------------------------- |
-| `PAT_1` ... `PAT_N` | Yes (at least 1) | -                    | GitHub Personal Access Tokens for API access                  |
-| `PORT`              | No               | `3000`               | Server port                                                   |
-| `REDIS_URL`         | No               | -                    | Redis connection URL, enables the L2 cache (unset = in-memory L1 only)        |
-| `CACHE_TTL`         | No               | `14400`              | Cache TTL in seconds (4 hours)                                |
-| `LOG_LEVEL`         | No               | `info`               | Log level (`debug`, `info`, `warn`, `error`)                  |
-| `CORS_ORIGIN`       | No               | `*`                  | Allowed CORS origin for the web frontend                      |
+| Variable            | Required         | Default | Description                                                            |
+| ------------------- | ---------------- | ------- | ---------------------------------------------------------------------- |
+| `PAT_1` ... `PAT_N` | Yes (at least 1) | -       | GitHub Personal Access Tokens for API access                           |
+| `PORT`              | No               | `3000`  | Server port                                                            |
+| `REDIS_URL`         | No               | -       | Redis connection URL, enables the L2 cache (unset = in-memory L1 only) |
+| `CACHE_TTL`         | No               | `14400` | Cache TTL in seconds (4 hours)                                         |
+| `LOG_LEVEL`         | No               | `info`  | Log level (`debug`, `info`, `warn`, `error`)                           |
+| `CORS_ORIGIN`       | No               | `*`     | Allowed CORS origin for the web frontend                               |
 
 ### PAT Token Pooling
 
@@ -284,14 +284,14 @@ Request -> CDN (Cloudflare) -> VPS (Docker -> Rust API binary)
 
 ### Tech Stack
 
-| | |
-| --- | --- |
-| API | Rust (stable toolchain, static musl binary) — [axum](https://docs.rs/axum) + [tokio](https://tokio.rs) |
-| Web | TypeScript 6.0+ (strict) — [Vite 8](https://vite.dev) (Rolldown-powered) — [Oxlint](https://oxc.rs/docs/guide/usage/linter) |
-| Formatter | [Oxfmt](https://oxc.rs/docs/guide/usage/formatter) |
-| Version manager | [Volta](https://volta.sh) (local dev) |
-| Package manager | pnpm |
-| Deployment | Docker |
+|                 |                                                                                                                             |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| API             | Rust (stable toolchain, static musl binary) — [axum](https://docs.rs/axum) + [tokio](https://tokio.rs)                      |
+| Web             | TypeScript 6.0+ (strict) — [Vite 8](https://vite.dev) (Rolldown-powered) — [Oxlint](https://oxc.rs/docs/guide/usage/linter) |
+| Formatter       | [Oxfmt](https://oxc.rs/docs/guide/usage/formatter)                                                                          |
+| Version manager | [Volta](https://volta.sh) (local dev)                                                                                       |
+| Package manager | pnpm                                                                                                                        |
+| Deployment      | Docker                                                                                                                      |
 
 ---
 

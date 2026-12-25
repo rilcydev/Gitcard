@@ -45,6 +45,7 @@ The Rust port has served production traffic via Coolify since **2026-11-24
   A documentation change under `rust/` (this README) or to the Rust tests
   (`rust/tests/**`) touches none of these watched paths, so it does not
   redeploy.
+
 - Container limit **128 Mio without swap** (a full L1 cache measures ≈ 97 Mio
   RSS per the `p4b_l1_bound` probe, plus margin), health check `GET /health`.
   Resting RSS ≈ 3–5 Mio; final image ≈ 24.6 Mo.
@@ -155,19 +156,19 @@ validation (t3-env + zod v4): an empty string counts as unset; an invalid
 value prints the legacy block `❌ Invalid environment variables: […]` on stderr
 and exits with code 1 (`rust/src/main.rs:24-34`).
 
-| Variable | Required | Default | Role |
-| --- | --- | --- | --- |
-| `PAT_1` | **Yes** | – | First GitHub personal access token (GraphQL). Missing or empty → boot failure (exit 1). |
-| `PAT_2` … `PAT_N` | No | – | Extra tokens, read sequentially (`PAT_2`, `PAT_3`, …); collection stops at the first absent **or empty** variable. The pool rotates automatically. |
-| `PORT` | No | `3000` | Listen port (bound on `0.0.0.0`). Coerced number, 1–65535; a non-integer value is rejected at listen time with the legacy `RangeError [ERR_SOCKET_BAD_PORT]` (exit 1). |
-| `LOG_LEVEL` | No | `info` | One of `debug`, `info`, `warn`, `error` (validated enum). |
-| `REDIS_URL` | No | – (L2 disabled) | Redis URL for the L2 cache. Must be a WHATWG-parseable URL; a non-`redis` scheme fails the boot like the legacy client. |
-| `CACHE_TTL` | No | `14400` | TTL in seconds of the `data:{username}` cache entry (minimum 60). |
-| `CORS_ORIGIN` | No | – (ACAO `*`) | When set, `Access-Control-Allow-Origin` is emitted only for a matching `Origin` and `vary: Origin` is added; when unset, every response gets `access-control-allow-origin: *`. |
-| `SENTRY_DSN` | No | – (Sentry off) | Sentry DSN (WHATWG URL). Without it, Sentry is a no-op. |
-| `SENTRY_TRACES_SAMPLE_RATE` | No | `0.1` | HTTP transaction sampling rate, 0–1. |
-| `SENTRY_ENVIRONMENT` | No | `production` | Sentry environment tag. |
-| `L1_MAX_MIB` | No | `24` (`0` = unbounded) | Byte-weight bound of the in-memory L1 cache: full entries are evicted LRU-by-weight instead of growing without limit (the legacy was unbounded). Port-specific protective variable, read outside the zod schema; an invalid value falls back to the default. |
+| Variable                    | Required | Default                | Role                                                                                                                                                                                                                                                         |
+| --------------------------- | -------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `PAT_1`                     | **Yes**  | –                      | First GitHub personal access token (GraphQL). Missing or empty → boot failure (exit 1).                                                                                                                                                                      |
+| `PAT_2` … `PAT_N`           | No       | –                      | Extra tokens, read sequentially (`PAT_2`, `PAT_3`, …); collection stops at the first absent **or empty** variable. The pool rotates automatically.                                                                                                           |
+| `PORT`                      | No       | `3000`                 | Listen port (bound on `0.0.0.0`). Coerced number, 1–65535; a non-integer value is rejected at listen time with the legacy `RangeError [ERR_SOCKET_BAD_PORT]` (exit 1).                                                                                       |
+| `LOG_LEVEL`                 | No       | `info`                 | One of `debug`, `info`, `warn`, `error` (validated enum).                                                                                                                                                                                                    |
+| `REDIS_URL`                 | No       | – (L2 disabled)        | Redis URL for the L2 cache. Must be a WHATWG-parseable URL; a non-`redis` scheme fails the boot like the legacy client.                                                                                                                                      |
+| `CACHE_TTL`                 | No       | `14400`                | TTL in seconds of the `data:{username}` cache entry (minimum 60).                                                                                                                                                                                            |
+| `CORS_ORIGIN`               | No       | – (ACAO `*`)           | When set, `Access-Control-Allow-Origin` is emitted only for a matching `Origin` and `vary: Origin` is added; when unset, every response gets `access-control-allow-origin: *`.                                                                               |
+| `SENTRY_DSN`                | No       | – (Sentry off)         | Sentry DSN (WHATWG URL). Without it, Sentry is a no-op.                                                                                                                                                                                                      |
+| `SENTRY_TRACES_SAMPLE_RATE` | No       | `0.1`                  | HTTP transaction sampling rate, 0–1.                                                                                                                                                                                                                         |
+| `SENTRY_ENVIRONMENT`        | No       | `production`           | Sentry environment tag.                                                                                                                                                                                                                                      |
+| `L1_MAX_MIB`                | No       | `24` (`0` = unbounded) | Byte-weight bound of the in-memory L1 cache: full entries are evicted LRU-by-weight instead of growing without limit (the legacy was unbounded). Port-specific protective variable, read outside the zod schema; an invalid value falls back to the default. |
 
 ## HTTP surface
 
@@ -176,16 +177,16 @@ Routes (`rust/src/app.rs:770-806`) — GET only (any other method → 404 JSON
 body and no `content-length`; `OPTIONS` is answered 204 before routing on any
 path):
 
-| Method & path | Role |
-| --- | --- |
-| `GET /health`, `GET /healthz` | Health probe → `{"status":"ok","timestamp":"<ISO 8601, ms UTC>"}` |
-| `GET /api/themes` | JSON array of the built-in theme names |
-| `GET /api/data/{username}` | Raw GitHub GraphQL data as JSON (cached under `data:{username}`); **rate-limited** (see below) |
-| `GET /stats/{username}` | Stats card (SVG) |
-| `GET /stats/{username}/streak` | Streak card (SVG) |
-| `GET /stats/{username}/top-langs` | Top-languages card (SVG) |
-| `GET /stats/{username}/profile` | Profile card (SVG) |
-| any other path | 404 JSON `{"error":"Not found"}` |
+| Method & path                     | Role                                                                                           |
+| --------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `GET /health`, `GET /healthz`     | Health probe → `{"status":"ok","timestamp":"<ISO 8601, ms UTC>"}`                              |
+| `GET /api/themes`                 | JSON array of the built-in theme names                                                         |
+| `GET /api/data/{username}`        | Raw GitHub GraphQL data as JSON (cached under `data:{username}`); **rate-limited** (see below) |
+| `GET /stats/{username}`           | Stats card (SVG)                                                                               |
+| `GET /stats/{username}/streak`    | Streak card (SVG)                                                                              |
+| `GET /stats/{username}/top-langs` | Top-languages card (SVG)                                                                       |
+| `GET /stats/{username}/profile`   | Profile card (SVG)                                                                             |
+| any other path                    | 404 JSON `{"error":"Not found"}`                                                               |
 
 Card failures mirror the legacy: unknown user → 404 error SVG, GitHub rate
 limit → 429 SVG, all PATs rate-limited → 429 SVG, other errors → 502 SVG.

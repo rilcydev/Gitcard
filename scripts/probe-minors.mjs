@@ -69,7 +69,8 @@ holder.kill('SIGKILL');
 const manifest = {
   generator: {
     node: NODE_VERSION,
-    entry: 'node scripts/probe-minors.mjs (jamais via pnpm) — enfants GEN_HTTP_MODE=serve-child (serve({fetch, port}) = entrée prod @hono/vite-build/node)',
+    entry:
+      'node scripts/probe-minors.mjs (jamais via pnpm) — enfants GEN_HTTP_MODE=serve-child (serve({fetch, port}) = entrée prod @hono/vite-build/node)',
     pat: 'PAT_1=fake-token-1 (jeton fictif)',
     note: 'stderr byte-exact ; le bloc sémantique exclut la pile V8 (lignes « at … »)',
   },

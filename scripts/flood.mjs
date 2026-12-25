@@ -11,8 +11,14 @@ const TARGET = process.env.TARGET || 'http://gitcard-p6:3000';
 const DURATION_S = Number(process.env.DURATION_S || 180);
 const CONCURRENCY = Number(process.env.CONCURRENCY || 32);
 const USERS = [
-  'probe-ada', 'probe-bob', 'probe-celine', 'probe-dmitri',
-  'probe-eva', 'probe-farid', 'probe-gina', 'probe-hugo',
+  'probe-ada',
+  'probe-bob',
+  'probe-celine',
+  'probe-dmitri',
+  'probe-eva',
+  'probe-farid',
+  'probe-gina',
+  'probe-hugo',
 ];
 
 const codes = new Map();
@@ -60,16 +66,21 @@ clearInterval(progress);
 await Promise.allSettled(workers);
 
 latencies.sort((a, b) => a - b);
-const pct = (p) => (latencies.length ? latencies[Math.min(latencies.length - 1, Math.floor((p / 100) * latencies.length))] : 0);
-console.log(JSON.stringify({
-  target: TARGET,
-  duration_s: DURATION_S,
-  concurrency: CONCURRENCY,
-  total,
-  rps: Number((total / DURATION_S).toFixed(1)),
-  codes: Object.fromEntries(codes),
-  errors,
-  p50_ms: Number(pct(50).toFixed(1)),
-  p99_ms: Number(pct(99).toFixed(1)),
-}));
+const pct = (p) =>
+  latencies.length
+    ? latencies[Math.min(latencies.length - 1, Math.floor((p / 100) * latencies.length))]
+    : 0;
+console.log(
+  JSON.stringify({
+    target: TARGET,
+    duration_s: DURATION_S,
+    concurrency: CONCURRENCY,
+    total,
+    rps: Number((total / DURATION_S).toFixed(1)),
+    codes: Object.fromEntries(codes),
+    errors,
+    p50_ms: Number(pct(50).toFixed(1)),
+    p99_ms: Number(pct(99).toFixed(1)),
+  }),
+);
 process.exit(0);

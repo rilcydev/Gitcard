@@ -41,7 +41,9 @@ function desugarParameterProperties(src) {
   for (const [needle, n] of hits) {
     const count = out.split(needle).length - 1;
     if (count !== n) {
-      throw new Error(`desugar : cible trouvée ${count}x (attendu ${n}) : ${JSON.stringify(needle.slice(0, 40))}`);
+      throw new Error(
+        `desugar : cible trouvée ${count}x (attendu ${n}) : ${JSON.stringify(needle.slice(0, 40))}`,
+      );
     }
     out = out.split(needle).join(needle === hits[3][0] ? '  constructor(username: string) {' : '');
   }
@@ -57,7 +59,12 @@ function desugarParameterProperties(src) {
     "    super('GitHub API rate limit exceeded', 429);\n    this.name =",
     "    super('GitHub API rate limit exceeded', 429);\n    this.remaining = remaining;\n    this.resetAt = resetAt;\n    this.name =",
   );
-  for (const mark of ['this.status = status;', 'this.username = username;', 'this.remaining = remaining;', 'this.resetAt = resetAt;']) {
+  for (const mark of [
+    'this.status = status;',
+    'this.username = username;',
+    'this.remaining = remaining;',
+    'this.resetAt = resetAt;',
+  ]) {
     if (!out.includes(mark)) throw new Error(`desugar : marque absente : ${mark}`);
   }
   return out;
@@ -97,12 +104,9 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const outDir = `${root}/tests/golden/graphql`;
 mkdirSync(outDir, { recursive: true });
 
-const {
-  renderStatsCard,
-  renderStreakCard,
-  renderLangsCard,
-  renderProfileCard,
-} = await import(new URL('../packages/svg-renderer/src/index.ts', import.meta.url).href);
+const { renderStatsCard, renderStreakCard, renderLangsCard, renderProfileCard } = await import(
+  new URL('../packages/svg-renderer/src/index.ts', import.meta.url).href
+);
 const { parseCardOptions } = await import(
   new URL('../apps/api/src/utils/query-params.ts', import.meta.url).href
 );
@@ -199,7 +203,33 @@ function mulberry32(seed) {
 const sweep = [];
 {
   const rnd = mulberry32(0x20261124);
-  const special = [-0, 0, 1, -1, 123, -123, 2 ** 31, 2 ** 53 - 1, -(2 ** 53) + 1, 1e15, 1e21, -1e21, 1.5e22, 5e-7, 1e-7, 123.456, -12.5, 0.1, 1e300, -1e300, 2 ** 70, 987654321.123, 1 / 3, 2 / 3, 1e-5];
+  const special = [
+    -0,
+    0,
+    1,
+    -1,
+    123,
+    -123,
+    2 ** 31,
+    2 ** 53 - 1,
+    -(2 ** 53) + 1,
+    1e15,
+    1e21,
+    -1e21,
+    1.5e22,
+    5e-7,
+    1e-7,
+    123.456,
+    -12.5,
+    0.1,
+    1e300,
+    -1e300,
+    2 ** 70,
+    987654321.123,
+    1 / 3,
+    2 / 3,
+    1e-5,
+  ];
   for (const v of special) {
     sweep.push({ input: Object.is(v, -0) ? '-0' : JSON.stringify(v), expected: JSON.stringify(v) });
   }
@@ -219,10 +249,7 @@ const sweep = [];
 writeFileSync(`${outDir}/number-sweep.json`, JSON.stringify(sweep));
 
 writeFileSync(`${outDir}/svg-md5.json`, JSON.stringify(svgMd5));
-writeFileSync(
-  `${outDir}/requests.json`,
-  JSON.stringify({ tokenUsed: FAKE_TOKEN, requests }),
-);
+writeFileSync(`${outDir}/requests.json`, JSON.stringify({ tokenUsed: FAKE_TOKEN, requests }));
 console.log(
   `gen-graphql : ${fixtures.length} fixtures, ${okCount} attendus, ${errCount} erreurs, sweep ${sweep.length}, uid 0..${uid - 1}`,
 );

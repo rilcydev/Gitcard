@@ -51,7 +51,9 @@ function desugarParameterProperties(src) {
   ]) {
     const count = out.split(needle).length - 1;
     if (count !== 1) {
-      throw new Error(`desugar : cible trouvée ${count}x (attendu 1) : ${JSON.stringify(needle.slice(0, 40))}`);
+      throw new Error(
+        `desugar : cible trouvée ${count}x (attendu 1) : ${JSON.stringify(needle.slice(0, 40))}`,
+      );
     }
     out = out.split(needle).join(plain);
   }
@@ -67,7 +69,12 @@ function desugarParameterProperties(src) {
     "    super('GitHub API rate limit exceeded', 429);\n    this.name =",
     "    super('GitHub API rate limit exceeded', 429);\n    this.remaining = remaining;\n    this.resetAt = resetAt;\n    this.name =",
   );
-  for (const mark of ['this.status = status;', 'this.username = username;', 'this.remaining = remaining;', 'this.resetAt = resetAt;']) {
+  for (const mark of [
+    'this.status = status;',
+    'this.username = username;',
+    'this.remaining = remaining;',
+    'this.resetAt = resetAt;',
+  ]) {
     if (!out.includes(mark)) throw new Error(`desugar : marque absente : ${mark}`);
   }
   return out;
@@ -134,17 +141,44 @@ const { parseCardOptions } = await import(
 const errorSvgDir = `${root}/tests/golden/errors`;
 mkdirSync(errorSvgDir, { recursive: true });
 const ERROR_SVGS = [
-  { name: '404-user-not-found', message: 'User not found: probe-user', status: 404, cacheSeconds: 300 },
-  { name: '404-user-not-found-escape', message: `User not found: a<b&c"d'e`, status: 404, cacheSeconds: 300 },
-  { name: '429-rate-limit', message: 'GitHub API rate limit exceeded. Please try again later.', status: 429, cacheSeconds: 60 },
-  { name: '429-all-pat', message: 'All API tokens are rate-limited. Please try again later.', status: 429, cacheSeconds: 60 },
-  { name: '502-generic', message: 'An error occurred while generating the card.', status: 502, cacheSeconds: 60 },
+  {
+    name: '404-user-not-found',
+    message: 'User not found: probe-user',
+    status: 404,
+    cacheSeconds: 300,
+  },
+  {
+    name: '404-user-not-found-escape',
+    message: `User not found: a<b&c"d'e`,
+    status: 404,
+    cacheSeconds: 300,
+  },
+  {
+    name: '429-rate-limit',
+    message: 'GitHub API rate limit exceeded. Please try again later.',
+    status: 429,
+    cacheSeconds: 60,
+  },
+  {
+    name: '429-all-pat',
+    message: 'All API tokens are rate-limited. Please try again later.',
+    status: 429,
+    cacheSeconds: 60,
+  },
+  {
+    name: '502-generic',
+    message: 'An error occurred while generating the card.',
+    status: 502,
+    cacheSeconds: 60,
+  },
 ];
 const errorsManifest = {
   generator: {
     node: NODE_VERSION,
-    entry: 'node scripts/gen-http-golden.mjs (jamais via pnpm) — errorSvg de apps/api/src/routes/card-response.ts',
-    uidRule: 'uid = suite du corpus global (manifest.json : 0..511) ; errorSvg ne consomme pas le compteur cardIdCounter',
+    entry:
+      'node scripts/gen-http-golden.mjs (jamais via pnpm) — errorSvg de apps/api/src/routes/card-response.ts',
+    uidRule:
+      'uid = suite du corpus global (manifest.json : 0..511) ; errorSvg ne consomme pas le compteur cardIdCounter',
   },
   entries: [],
 };
@@ -162,7 +196,9 @@ for (const { name, message, status, cacheSeconds } of ERROR_SVGS) {
   });
 }
 writeFileSync(`${errorSvgDir}/manifest.json`, JSON.stringify(errorsManifest, null, 1));
-console.log(`error-svgs : ${errorsManifest.entries.length} SVG (uid 512..${512 + errorsManifest.entries.length - 1})`);
+console.log(
+  `error-svgs : ${errorsManifest.entries.length} SVG (uid 512..${512 + errorsManifest.entries.length - 1})`,
+);
 
 // ================= 2. paramsHash (md5(JSON.stringify(CardOptions)).slice(0,8)) ====
 // parseCardOptions du legacy (zod). Clés répétées : Hono c.req.query() = PREMIER
@@ -211,7 +247,10 @@ for (const { label, query } of PARAM_SETS) {
     paramsHash: md5hex(stringified).slice(0, 8),
   });
 }
-writeFileSync(`${httpDir}/params-hash.json`, JSON.stringify({ node: NODE_VERSION, params: paramsOut }, null, 1));
+writeFileSync(
+  `${httpDir}/params-hash.json`,
+  JSON.stringify({ node: NODE_VERSION, params: paramsOut }, null, 1),
+);
 console.log(`params-hash : ${paramsOut.length} jeux (dont sans query)`);
 
 // ================= 3. Serveur legacy + captures HTTP brutes =======================
@@ -228,15 +267,28 @@ const PROBES = [
   { name: 'get_stats_profile', method: 'GET', path: '/stats/probe-user/profile' },
   { name: 'get_data', method: 'GET', path: '/api/data/probe-user' },
   { name: 'get_stats_bad_q', method: 'GET', path: '/stats/probe-user?show_icons=peut-etre' },
-  { name: 'get_stats_q_dupe1', method: 'GET', path: '/stats/probe-user?show_icons=peut-etre&show_icons=true' },
-  { name: 'get_stats_q_dupe2', method: 'GET', path: '/stats/probe-user?show_icons=true&show_icons=peut-etre' },
+  {
+    name: 'get_stats_q_dupe1',
+    method: 'GET',
+    path: '/stats/probe-user?show_icons=peut-etre&show_icons=true',
+  },
+  {
+    name: 'get_stats_q_dupe2',
+    method: 'GET',
+    path: '/stats/probe-user?show_icons=true&show_icons=peut-etre',
+  },
   { name: 'get_stats_cs_empty', method: 'GET', path: '/stats/probe-user?cache_seconds=' },
   { name: 'get_stats_cs_inf', method: 'GET', path: '/stats/probe-user?cache_seconds=Infinity' },
   { name: 'get_data_bad_q', method: 'GET', path: '/api/data/probe-user?show_icons=peut-etre' },
   { name: 'get_nope', method: 'GET', path: '/nope' },
   { name: 'post_nope', method: 'POST', path: '/nope' },
   { name: 'get_root', method: 'GET', path: '/' },
-  { name: 'get_origin', method: 'GET', path: '/health', extraHeaders: ['Origin: https://example.com'] },
+  {
+    name: 'get_origin',
+    method: 'GET',
+    path: '/health',
+    extraHeaders: ['Origin: https://example.com'],
+  },
   {
     name: 'options_preflight',
     method: 'OPTIONS',
@@ -247,7 +299,11 @@ const PROBES = [
     name: 'options_preflight_ach',
     method: 'OPTIONS',
     path: '/stats/probe-user',
-    extraHeaders: ['Origin: https://example.com', 'Access-Control-Request-Method: GET', 'Access-Control-Request-Headers: x-custom, content-type'],
+    extraHeaders: [
+      'Origin: https://example.com',
+      'Access-Control-Request-Method: GET',
+      'Access-Control-Request-Headers: x-custom, content-type',
+    ],
   },
   {
     name: 'options_preflight_nope',
@@ -326,7 +382,7 @@ if (MODE === 'capture' || MODE === 'capture-cors') {
   // '@hono/node-server' : résolu depuis apps/api (les bare specifiers depuis
   // scripts/ ne voient pas apps/api/node_modules) — même patron que gen-graphql.
   const requireFromApi = createRequire(
-    fileURLToPath(new URL('../apps/api/src/index.ts', import.meta.url))
+    fileURLToPath(new URL('../apps/api/src/index.ts', import.meta.url)),
   );
   const nodeServerPath = requireFromApi.resolve('@hono/node-server');
   const { serve } = await import(pathToFileURL(nodeServerPath).href);
@@ -348,8 +404,10 @@ if (MODE === 'capture' || MODE === 'capture-cors') {
   const manifest = {
     generator: {
       node: NODE_VERSION,
-      entry: 'node scripts/gen-http-golden.mjs (jamais via pnpm) — apps/api/src/index.ts servi par @hono/node-server',
-      hono: JSON.parse(readFileSync(`${root}/apps/api/node_modules/hono/package.json`, 'utf8')).version,
+      entry:
+        'node scripts/gen-http-golden.mjs (jamais via pnpm) — apps/api/src/index.ts servi par @hono/node-server',
+      hono: JSON.parse(readFileSync(`${root}/apps/api/node_modules/hono/package.json`, 'utf8'))
+        .version,
       nodeServer: '2.1.6',
       corsOrigin: corsOrigin === undefined ? null : corsOrigin,
       note: 'captures par socket brute (HTTP/1.1, Connection: close) ; en-tête Date et timestamp /health : dynamiques (format vérifié par le test, valeur non)',
@@ -401,11 +459,31 @@ if (MODE === 'cfg') {
     { name: 'redis-bad', env: { PAT_1: 'fake-token-1', REDIS_URL: 'notaurl' }, expectOk: false },
     { name: 'redis-empty', env: { PAT_1: 'fake-token-1', REDIS_URL: '' }, expectOk: true },
     { name: 'cors-empty', env: { PAT_1: 'fake-token-1', CORS_ORIGIN: '' }, expectOk: true },
-    { name: 'sentry-dsn-bad', env: { PAT_1: 'fake-token-1', SENTRY_DSN: 'bad-dsn' }, expectOk: false },
-    { name: 'sentry-rate-high', env: { PAT_1: 'fake-token-1', SENTRY_TRACES_SAMPLE_RATE: '2' }, expectOk: false },
-    { name: 'sentry-rate-nan', env: { PAT_1: 'fake-token-1', SENTRY_TRACES_SAMPLE_RATE: 'abc' }, expectOk: false },
-    { name: 'sentry-rate-empty', env: { PAT_1: 'fake-token-1', SENTRY_TRACES_SAMPLE_RATE: '' }, expectOk: true },
-    { name: 'sentry-env-empty', env: { PAT_1: 'fake-token-1', SENTRY_ENVIRONMENT: '' }, expectOk: true },
+    {
+      name: 'sentry-dsn-bad',
+      env: { PAT_1: 'fake-token-1', SENTRY_DSN: 'bad-dsn' },
+      expectOk: false,
+    },
+    {
+      name: 'sentry-rate-high',
+      env: { PAT_1: 'fake-token-1', SENTRY_TRACES_SAMPLE_RATE: '2' },
+      expectOk: false,
+    },
+    {
+      name: 'sentry-rate-nan',
+      env: { PAT_1: 'fake-token-1', SENTRY_TRACES_SAMPLE_RATE: 'abc' },
+      expectOk: false,
+    },
+    {
+      name: 'sentry-rate-empty',
+      env: { PAT_1: 'fake-token-1', SENTRY_TRACES_SAMPLE_RATE: '' },
+      expectOk: true,
+    },
+    {
+      name: 'sentry-env-empty',
+      env: { PAT_1: 'fake-token-1', SENTRY_ENVIRONMENT: '' },
+      expectOk: true,
+    },
   ];
   const cfgDir = `${httpDir}/config`;
   mkdirSync(cfgDir, { recursive: true });
@@ -458,7 +536,7 @@ if (MODE === 'cfg') {
 // fichier, ne touche aucune capture existante.
 if (MODE === 'serve-child') {
   const requireFromApi = createRequire(
-    fileURLToPath(new URL('../apps/api/src/index.ts', import.meta.url))
+    fileURLToPath(new URL('../apps/api/src/index.ts', import.meta.url)),
   );
   const nodeServerPath = requireFromApi.resolve('@hono/node-server');
   const { serve } = await import(pathToFileURL(nodeServerPath).href);

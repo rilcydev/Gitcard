@@ -9,9 +9,9 @@ description = "P0 gitcard-api : primitives numériques JS + tables Intl + octico
 # aligné sur JSON.parse de V8. Sans elle, serde_json peut errer d'1 ULP sur des
 # décimaux longs (constaté sur 1.1471975511965977 — oracle arc-extract.json).
 serde_json = { version = "1", features = ["float_roundtrip", "arbitrary_precision"] }
-md-5 = "0.10"
-# P3 : client GitHub GraphQL — TLS par rustls/ring (RULES-RUST), pas d'openssl.
-reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+md-5 = "0.11"
+# P3 : client GitHub GraphQL — TLS par rustls, pas d'openssl.
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "net"] }
 # P4 : HTTP serveur (axum/hyper 1) + cache L1 TTL par entrée (moka) +
 # validation `z.string().url()` des env REDIS_URL/SENTRY_DSN (zod v4 =
@@ -25,7 +25,7 @@ url = "2"
 # byte-exact par l'oracle `tests/golden/redis/`. default-features = false :
 # pas de TLS (REDIS_URL interne au réseau de l'app, comme le legacy qui passe
 # l'URL brute à node-redis) ni cluster.
-redis = { version = "0.32", default-features = false, features = ["tokio-comp"] }
+redis = { version = "1", default-features = false, features = ["tokio-comp"] }
 
 # P5 : Sentry RÉEL — pile prouvée côté weight (fix5 I1) : façade SANS les
 # features par défaut (le transport par défaut de la 0.49 = reqwest +

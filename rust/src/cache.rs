@@ -165,7 +165,7 @@ impl RedisL2 {
         if let Some(c) = slot.as_ref() {
             return Some(c.clone());
         }
-        match self.client.get_multiplexed_tokio_connection().await {
+        match self.client.get_multiplexed_async_connection().await {
             Ok(c) => {
                 *slot = Some(c.clone());
                 Some(c)

@@ -14,10 +14,10 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@primer/octicons": "^19.23.1"
+    "@primer/octicons": "^19.44.0"
   },
   "devDependencies": {
     "@types/primer__octicons": "^19.21.0",
-    "vitest": "^4.1.11"
+    "vitest": "^5.1.2"
   }
 }

@@ -107,7 +107,9 @@ function desugarParameterProperties(src) {
   for (const [needle, n] of hits) {
     const count = out.split(needle).length - 1;
     if (count !== n) {
-      throw new Error(`desugar : cible trouvée ${count}x (attendu ${n}) : ${JSON.stringify(needle.slice(0, 40))}`);
+      throw new Error(
+        `desugar : cible trouvée ${count}x (attendu ${n}) : ${JSON.stringify(needle.slice(0, 40))}`,
+      );
     }
     out = out.split(needle).join(needle === hits[3][0] ? '  constructor(username: string) {' : '');
   }
@@ -123,7 +125,12 @@ function desugarParameterProperties(src) {
     "    super('GitHub API rate limit exceeded', 429);\n    this.name =",
     "    super('GitHub API rate limit exceeded', 429);\n    this.remaining = remaining;\n    this.resetAt = resetAt;\n    this.name =",
   );
-  for (const mark of ['this.status = status;', 'this.username = username;', 'this.remaining = remaining;', 'this.resetAt = resetAt;']) {
+  for (const mark of [
+    'this.status = status;',
+    'this.username = username;',
+    'this.remaining = remaining;',
+    'this.resetAt = resetAt;',
+  ]) {
     if (!out.includes(mark)) throw new Error(`desugar : marque absente : ${mark}`);
   }
   return out;
@@ -238,7 +245,8 @@ class FakeRespServer {
   }
   // parse une commande RESP (tableau de bulk strings) au début du buffer
   #parseCommand(buf) {
-    if (buf[0] !== 0x2a) throw new Error(`RESP inattendu : ${buf.subarray(0, 8).toString('latin1')}`);
+    if (buf[0] !== 0x2a)
+      throw new Error(`RESP inattendu : ${buf.subarray(0, 8).toString('latin1')}`);
     let i = 1;
     const nl = buf.indexOf(0x0d, i);
     if (nl < 0) return null;
@@ -246,7 +254,8 @@ class FakeRespServer {
     i = nl + 2;
     const marks = [];
     for (let k = 0; k < count; k++) {
-      if (buf[i] !== 0x24) throw new Error(`bulk attendu, buf=${buf.subarray(i, i + 8).toString('latin1')}`);
+      if (buf[i] !== 0x24)
+        throw new Error(`bulk attendu, buf=${buf.subarray(i, i + 8).toString('latin1')}`);
       const nl2 = buf.indexOf(0x0d, i);
       if (nl2 < 0) return null;
       const len = Number(buf.subarray(i + 1, nl2).toString('latin1'));
@@ -257,7 +266,12 @@ class FakeRespServer {
       i = end;
     }
     const args = marks.map(([s, e]) => buf.subarray(s, e).toString('utf8'));
-    return { name: args[0].toUpperCase(), args: args.slice(1), consumed: i, raw: buf.subarray(0, i) };
+    return {
+      name: args[0].toUpperCase(),
+      args: args.slice(1),
+      consumed: i,
+      raw: buf.subarray(0, i),
+    };
   }
   #scanReply(cursor, { match, count }) {
     const m = /^([^*]+)\*+$/.exec(match ?? '');
@@ -297,7 +311,10 @@ class FakeRespServer {
         return this.#scanReply(cursor, { match: opts.match, count: Number(opts.count) });
       }
       case 'MGET': {
-        return `*${args.length}\r\n` + args.map((k) => (this.store.has(k) ? this.#bulk(this.store.get(k)) : '$-1\r\n')).join('');
+        return (
+          `*${args.length}\r\n` +
+          args.map((k) => (this.store.has(k) ? this.#bulk(this.store.get(k)) : '$-1\r\n')).join('')
+        );
       }
       case 'FLUSHDB':
       case 'FLUSHALL':
@@ -321,22 +338,18 @@ class FakeRespServer {
 const delay = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function spawnChild(port, extraEnv = {}) {
-  const child = spawn(
-    process.execPath,
-    [fileURLToPath(import.meta.url)],
-    {
-      cwd: root,
-      env: {
-        PATH: process.env.PATH,
-        HOME: '/tmp',
-        PAT_1: 'fake-token-1',
-        GEN_REDIS_MODE: 'child',
-        PORT: String(port),
-        ...extraEnv,
-      },
-      stdio: ['ignore', 'pipe', 'pipe'],
+  const child = spawn(process.execPath, [fileURLToPath(import.meta.url)], {
+    cwd: root,
+    env: {
+      PATH: process.env.PATH,
+      HOME: '/tmp',
+      PAT_1: 'fake-token-1',
+      GEN_REDIS_MODE: 'child',
+      PORT: String(port),
+      ...extraEnv,
     },
-  );
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
   child.stdout.on('data', () => {});
   child.stderr.on('data', () => {});
   return child;
@@ -352,7 +365,9 @@ async function waitReady(port, child) {
     }
     await delay(100);
   }
-  throw new Error(`child ${port} jamais prêt${child ? ` (exit=${child.exitCode}, signal=${child.signalCode})` : ''}`);
+  throw new Error(
+    `child ${port} jamais prêt${child ? ` (exit=${child.exitCode}, signal=${child.signalCode})` : ''}`,
+  );
 }
 
 function rawRequest(port, target, timeoutMs = 15000) {
@@ -401,7 +416,12 @@ function normalizeRaw(buf) {
   return s;
 }
 function hexlog(records) {
-  return records.map((r) => normalizeRaw(r.raw).toString('latin1')).map((s) => Buffer.from(s, 'latin1').toString('hex').toUpperCase()).join('\n') + '\n';
+  return (
+    records
+      .map((r) => normalizeRaw(r.raw).toString('latin1'))
+      .map((s) => Buffer.from(s, 'latin1').toString('hex').toUpperCase())
+      .join('\n') + '\n'
+  );
 }
 function txtlog(records) {
   return (
@@ -421,7 +441,9 @@ for (const [name, path] of [
   ['@keyv/redis', '/@keyv+redis@5.1.6_keyv@5.6.0/node_modules/@keyv/redis/package.json'],
 ]) {
   try {
-    LIB_VERSIONS[name] = JSON.parse(readFileSync(`${root}/node_modules/.pnpm${path}`, 'utf8')).version;
+    LIB_VERSIONS[name] = JSON.parse(
+      readFileSync(`${root}/node_modules/.pnpm${path}`, 'utf8'),
+    ).version;
   } catch {
     LIB_VERSIONS[name] = 'inconnu';
   }
@@ -433,15 +455,21 @@ if (!process.env.GEN_REDIS_MODE || process.env.GEN_REDIS_MODE === 'capture') {
   const segments = {}; // name → records[]
   const observations = {};
 
-  function bucketByWindow(name, server, from, to) {
-    segments[name] = server.records.slice(from, to);
-  }
   function bucketByKey(server, from, to, kind, keySubstr) {
     const out = [];
     for (let i = from; i < to; i++) {
       const r = server.records[i];
       const targets = r.args.filter((a) => typeof a === 'string' && a.includes(keySubstr));
-      const isTarget = r.name !== 'CLIENT' && targets.length > 0 && (r.name === 'GET' ? kind === 'get' : r.name === 'SET' ? kind === 'set' : r.name === 'UNLINK' || r.name === 'DEL' ? kind === 'del' : false);
+      const isTarget =
+        r.name !== 'CLIENT' &&
+        targets.length > 0 &&
+        (r.name === 'GET'
+          ? kind === 'get'
+          : r.name === 'SET'
+            ? kind === 'set'
+            : r.name === 'UNLINK' || r.name === 'DEL'
+              ? kind === 'del'
+              : false);
       if (isTarget) out.push(r);
     }
     return out;
@@ -462,14 +490,25 @@ if (!process.env.GEN_REDIS_MODE || process.env.GEN_REDIS_MODE === 'capture') {
   segments.a_req1_get_data = bucketByKey(A, mark, end1, 'get', ':data:');
   segments.a_req1_set_data = bucketByKey(A, mark, end1, 'set', ':data:');
   segments.a_req1_set_svg = bucketByKey(A, mark, end1, 'set', ':svg:');
-  segments.a_req1_other = A.records.slice(mark, end1).filter((r) => r.name !== 'GET' && r.name !== 'SET');
-  observations.a_req1 = { status: respA1.status, bodyMd5: md5hex(respA1.bodyBytes), bodyBytes: respA1.bodyBytes.length, svgBody: respA1.bodyBytes.toString('utf8') };
+  segments.a_req1_other = A.records
+    .slice(mark, end1)
+    .filter((r) => r.name !== 'GET' && r.name !== 'SET');
+  observations.a_req1 = {
+    status: respA1.status,
+    bodyMd5: md5hex(respA1.bodyBytes),
+    bodyBytes: respA1.bodyBytes.length,
+    svgBody: respA1.bodyBytes.toString('utf8'),
+  };
 
   const before2 = A.records.length;
   const respA2 = await getAndParse(4101, '/stats/probe-user');
   await delay(400);
   segments.a_req2_all = A.records.slice(before2);
-  observations.a_req2 = { status: respA2.status, bodyMd5: md5hex(respA2.bodyBytes), commands: A.records.length - before2 };
+  observations.a_req2 = {
+    status: respA2.status,
+    bodyMd5: md5hex(respA2.bodyBytes),
+    commands: A.records.length - before2,
+  };
 
   const before3 = A.records.length;
   const respA3 = await getAndParse(4101, '/api/data/other-user');
@@ -477,15 +516,23 @@ if (!process.env.GEN_REDIS_MODE || process.env.GEN_REDIS_MODE === 'capture') {
   const end3 = A.records.length;
   segments.a_req3_get_data = bucketByKey(A, before3, end3, 'get', ':data:');
   segments.a_req3_set_data = bucketByKey(A, before3, end3, 'set', ':data:');
-  segments.a_req3_other = A.records.slice(before3, end3).filter((r) => r.name !== 'GET' && r.name !== 'SET');
+  segments.a_req3_other = A.records
+    .slice(before3, end3)
+    .filter((r) => r.name !== 'GET' && r.name !== 'SET');
   observations.a_req3 = { status: respA3.status, bodyMd5: md5hex(respA3.bodyBytes) };
   childA.kill('SIGKILL');
   await A.close();
 
   // ---------- Scénario E : boot AVEC clés préexistantes → flush = SCAN+UNLINK ----
   const E = new FakeRespServer();
-  E.store.set('keyv::keyv:svg:stats:olduser:12345678', JSON.stringify({ value: '<svg-old/>', expires: Date.now() + 3_600_000 }));
-  E.store.set('keyv::keyv:data:olduser', JSON.stringify({ value: '{"stats":1}', expires: Date.now() + 3_600_000 }));
+  E.store.set(
+    'keyv::keyv:svg:stats:olduser:12345678',
+    JSON.stringify({ value: '<svg-old/>', expires: Date.now() + 3_600_000 }),
+  );
+  E.store.set(
+    'keyv::keyv:data:olduser',
+    JSON.stringify({ value: '{"stats":1}', expires: Date.now() + 3_600_000 }),
+  );
   await E.listen();
   const childE = spawnChild(4105, { REDIS_URL: `redis://127.0.0.1:${E.port}` });
   await waitReady(4105, childE);
@@ -511,13 +558,23 @@ if (!process.env.GEN_REDIS_MODE || process.env.GEN_REDIS_MODE === 'capture') {
   await delay(400);
   const bEnd = B.records.length;
   segments.b_req1_get_svg = bucketByKey(B, bMark, bEnd, 'get', ':svg:');
-  segments.b_req1_rest = B.records.slice(bMark, bEnd).filter((r) => !bucketByKey(B, bMark, bEnd, 'get', ':svg:').includes(r));
-  observations.b_req1 = { status: respB1.status, bodyMd5: md5hex(respB1.bodyBytes), commands: bEnd - bMark };
+  segments.b_req1_rest = B.records
+    .slice(bMark, bEnd)
+    .filter((r) => !bucketByKey(B, bMark, bEnd, 'get', ':svg:').includes(r));
+  observations.b_req1 = {
+    status: respB1.status,
+    bodyMd5: md5hex(respB1.bodyBytes),
+    commands: bEnd - bMark,
+  };
   const b2Before = B.records.length;
   const respB2 = await getAndParse(4102, '/stats/probe-user');
   await delay(400);
   segments.b_req2_all = B.records.slice(b2Before);
-  observations.b_req2 = { status: respB2.status, bodyMd5: md5hex(respB2.bodyBytes), commands: B.records.length - b2Before };
+  observations.b_req2 = {
+    status: respB2.status,
+    bodyMd5: md5hex(respB2.bodyBytes),
+    commands: B.records.length - b2Before,
+  };
   childB.kill('SIGKILL');
   await B.close();
 
@@ -543,8 +600,14 @@ if (!process.env.GEN_REDIS_MODE || process.env.GEN_REDIS_MODE === 'capture') {
   segments.c_get_data = bucketByKey(C, cBoot, cEnd, 'get', ':data:');
   segments.c_set_data = bucketByKey(C, cBoot, cEnd, 'set', ':data:');
   segments.c_set_svg = bucketByKey(C, cBoot, cEnd, 'set', ':svg:');
-  segments.c_other = C.records.slice(cBoot, cEnd).filter((r) => r.name !== 'GET' && r.name !== 'SET' && r.name !== 'UNLINK' && r.name !== 'DEL');
-  observations.c_req1 = { status: respC1.status, bodyMd5: md5hex(respC1.bodyBytes), storeAfter: [...C.store.keys()] };
+  segments.c_other = C.records
+    .slice(cBoot, cEnd)
+    .filter((r) => r.name !== 'GET' && r.name !== 'SET' && r.name !== 'UNLINK' && r.name !== 'DEL');
+  observations.c_req1 = {
+    status: respC1.status,
+    bodyMd5: md5hex(respC1.bodyBytes),
+    storeAfter: [...C.store.keys()],
+  };
   childC.kill('SIGKILL');
   await C.close();
 
@@ -583,34 +646,89 @@ if (!process.env.GEN_REDIS_MODE || process.env.GEN_REDIS_MODE === 'capture') {
       txtMd5: md5hex(readFileSync(`${outDir}/${name}.txt`)),
     });
   }
-  writeFileSync(`${outDir}/redis-unavailable.json`, JSON.stringify({
-    generator: { node: NODE_VERSION, scenario: 'D — serveur qui accepte puis ferme chaque connexion' },
-    ...observations.d,
-  }, null, 1));
+  writeFileSync(
+    `${outDir}/redis-unavailable.json`,
+    JSON.stringify(
+      {
+        generator: {
+          node: NODE_VERSION,
+          scenario: 'D — serveur qui accepte puis ferme chaque connexion',
+        },
+        ...observations.d,
+      },
+      null,
+      1,
+    ),
+  );
 
   // faits dérivés (l'oracle CONSTATE, ne préjuge pas)
   const setSvg = segments.a_req1_set_svg[0];
   const envelope = JSON.parse(setSvg.args[1]);
   const facts = {
-    boot: { commands: segments.a_boot.map((r) => r.name), flushdb_flushall_seen: segments.a_boot.some((r) => r.name === 'FLUSHDB' || r.name === 'FLUSHALL') },
+    boot: {
+      commands: segments.a_boot.map((r) => r.name),
+      flushdb_flushall_seen: segments.a_boot.some(
+        (r) => r.name === 'FLUSHDB' || r.name === 'FLUSHALL',
+      ),
+    },
     store_after_boot_flush_with_keys: observations.e_storeAfterFlush,
-    first_get_miss: { command: segments.a_req1_get_svg.map((r) => `${r.name} ${JSON.stringify(r.args[0])}`)[0] ?? null, get_count_req1: segments.a_req1_get_svg.length + segments.a_req1_get_data.length },
-    set: { command: `${setSvg.name} … PX ${setSvg.args[3] ?? null}`, key_example: setSvg.args[0], ttl_args: setSvg.args.slice(2) },
-    envelope: { value_type: typeof envelope.value, expires_present: 'expires' in envelope, expires_type: typeof envelope.expires, expires_note: 'epoch ms (Date.now()+ttl) ; chaque chiffre masqué par 0 dans les hexlog (longueur conservée)' },
-    expired_get: { commands: [...segments.c_get_svg_expired, ...segments.c_unlink_svg].map((r) => r.name), note: 'enveloppe expires < now → UNLINK puis miss (keyv 5.6.0 getRaw)' },
-    prefix: { observed: setSvg.args[0].slice(0, setSvg.args[0].length - 'svg:stats:probe-user:289b4511'.length), full_key_example: setSvg.args[0], separator_note: 'namespace KeyvRedis (::) + préfixe Keyv (keyv:) → clé logique svg:/data: préfixée keyv::keyv:' },
-    store_choice: { identical_requests: 2, get_count_req1: segments.a_req1_get_svg.length + segments.a_req1_get_data.length, get_count_req2: segments.a_req2_all.filter((r) => r.name === 'GET').length, conclusion: 'GETs uniquement sur la 1re requête → L1 mémoire DEVANT Redis (cacheable secondary) = l1_plus_l2' },
-    hit_l2: { get_count: segments.b_req1_get_svg.length, rest_commands: segments.b_req1_rest.length, bodyMd5: observations.b_req1.bodyMd5, equals_fresh_render_md5: observations.b_req1.bodyMd5 === observations.a_req1.bodyMd5, second_request_commands: observations.b_req2.commands, note: 'chaîne stockée servie telle quelle (byte md5 identique au rendu frais)' },
+    first_get_miss: {
+      command:
+        segments.a_req1_get_svg.map((r) => `${r.name} ${JSON.stringify(r.args[0])}`)[0] ?? null,
+      get_count_req1: segments.a_req1_get_svg.length + segments.a_req1_get_data.length,
+    },
+    set: {
+      command: `${setSvg.name} … PX ${setSvg.args[3] ?? null}`,
+      key_example: setSvg.args[0],
+      ttl_args: setSvg.args.slice(2),
+    },
+    envelope: {
+      value_type: typeof envelope.value,
+      expires_present: 'expires' in envelope,
+      expires_type: typeof envelope.expires,
+      expires_note:
+        'epoch ms (Date.now()+ttl) ; chaque chiffre masqué par 0 dans les hexlog (longueur conservée)',
+    },
+    expired_get: {
+      commands: [...segments.c_get_svg_expired, ...segments.c_unlink_svg].map((r) => r.name),
+      note: 'enveloppe expires < now → UNLINK puis miss (keyv 5.6.0 getRaw)',
+    },
+    prefix: {
+      observed: setSvg.args[0].slice(
+        0,
+        setSvg.args[0].length - 'svg:stats:probe-user:289b4511'.length,
+      ),
+      full_key_example: setSvg.args[0],
+      separator_note:
+        'namespace KeyvRedis (::) + préfixe Keyv (keyv:) → clé logique svg:/data: préfixée keyv::keyv:',
+    },
+    store_choice: {
+      identical_requests: 2,
+      get_count_req1: segments.a_req1_get_svg.length + segments.a_req1_get_data.length,
+      get_count_req2: segments.a_req2_all.filter((r) => r.name === 'GET').length,
+      conclusion:
+        'GETs uniquement sur la 1re requête → L1 mémoire DEVANT Redis (cacheable secondary) = l1_plus_l2',
+    },
+    hit_l2: {
+      get_count: segments.b_req1_get_svg.length,
+      rest_commands: segments.b_req1_rest.length,
+      bodyMd5: observations.b_req1.bodyMd5,
+      equals_fresh_render_md5: observations.b_req1.bodyMd5 === observations.a_req1.bodyMd5,
+      second_request_commands: observations.b_req2.commands,
+      note: 'chaîne stockée servie telle quelle (byte md5 identique au rendu frais)',
+    },
   };
 
   const manifest = {
     generator: {
       node: NODE_VERSION,
-      entry: 'node scripts/gen-redis-golden.mjs (jamais via pnpm) — faux serveur RESP 127.0.0.1 + legacy apps/api/src/index.ts servi par @hono/node-server',
+      entry:
+        'node scripts/gen-redis-golden.mjs (jamais via pnpm) — faux serveur RESP 127.0.0.1 + legacy apps/api/src/index.ts servi par @hono/node-server',
       github: 'stub fetch en process (réponse GraphQL déterministe, /stats/probe-user)',
       pat: 'PAT_1=fake-token-1 (jeton fictif)',
       libs: LIB_VERSIONS,
-      normalization: 'hexlog : octets de chaque commande (RESP), hexadécimal, une ligne par commande ; chaque CHIFFRE de "expires":<epoch> remplacé par 0 (longueur conservée → hexlog re-parsable comme RESP). Les commandes CLIENT SETINFO LIB-VER/LIB-NAME (transport du client, node-redis côté legacy, redis-rs côté port) sont hors sémantique cache et filtrées des deux côtés dans les tests',
+      normalization:
+        'hexlog : octets de chaque commande (RESP), hexadécimal, une ligne par commande ; chaque CHIFFRE de "expires":<epoch> remplacé par 0 (longueur conservée → hexlog re-parsable comme RESP). Les commandes CLIENT SETINFO LIB-VER/LIB-NAME (transport du client, node-redis côté legacy, redis-rs côté port) sont hors sémantique cache et filtrées des deux côtés dans les tests',
       files,
     },
     facts,
