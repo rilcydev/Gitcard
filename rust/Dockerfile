@@ -39,8 +39,9 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,id=gitcard-p6-reg \
     cd rust && cargo build --release --locked --target x86_64-unknown-linux-musl \
     && cp target/x86_64-unknown-linux-musl/release/gitcard-p0 /usr/local/bin/rilcy-gitcard-api
 
-FROM alpine:3.20
-RUN apk add --no-cache ca-certificates curl tzdata \
+FROM alpine:3.25.0
+RUN apk upgrade --no-cache \
+ && apk add --no-cache ca-certificates curl tzdata \
     && adduser -D -u 10001 app
 COPY --from=builder /usr/local/bin/rilcy-gitcard-api /usr/local/bin/rilcy-gitcard-api
 ENV PORT=3000
